@@ -156,13 +156,20 @@ function renderCaptionStylePreview() {
 }
 
 async function extractMetadata(file) {
+  let exifr;
   try {
-    const exifr = await loadExifLibrary();
+    exifr = await loadExifLibrary();
+  } catch (error) {
+    throw new Error(`EXIF data for ${file.name} could not be read: ${error.message}`);
+  }
+  try {
     return await exifr.parse(file, {
       pick: ["DateTimeOriginal", "CreateDate", "DateTime", "Make", "Model", "LensModel", "FNumber", "ExposureTime", "ISO"],
     }) || {};
   } catch (error) {
-    throw new Error(`EXIF data for ${file.name} could not be read: ${error.message}`);
+    // Photos without EXIF (screenshots, PNGs, edited exports) are normal, not an error.
+    console.warn(`No EXIF data for ${file.name}:`, error);
+    return {};
   }
 }
 
@@ -355,8 +362,9 @@ function geometry(count, width, height, visibleCount = count) {
 function drawCroppedImage(context, image, x, y, width, height, crop = { x: 0.5, y: 0.5 }) {
   const sourceRatio = image.naturalWidth / image.naturalHeight;
   const targetRatio = width / height;
-  const cropX = Math.max(0, Math.min(1, crop.x));
-  const cropY = Math.max(0, Math.min(1, crop.y));
+  // Callers pass either a photo ({ cropX, cropY }) or a plain { x, y } position.
+  const cropX = Math.max(0, Math.min(1, Number(crop.cropX ?? crop.x ?? 0.5) || 0));
+  const cropY = Math.max(0, Math.min(1, Number(crop.cropY ?? crop.y ?? 0.5) || 0));
   let sourceX = 0;
   let sourceY = 0;
   let sourceWidth = image.naturalWidth;
