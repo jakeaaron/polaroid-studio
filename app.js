@@ -1,0 +1,717 @@
+"use strict";
+
+const LETTER = { width: 8.5, height: 11, dpi: 300 };
+const PAGE = { width: Math.round(LETTER.width * LETTER.dpi), height: Math.round(LETTER.height * LETTER.dpi) };
+const GRID = {
+  1: { columns: 1, rows: 1 },
+  2: { columns: 1, rows: 2 },
+  4: { columns: 2, rows: 2 },
+  6: { columns: 2, rows: 3 },
+  9: { columns: 3, rows: 3 },
+};
+const elements = {
+  photoInput: document.querySelector("#photo-input"),
+  photoCount: document.querySelector("#photo-count"),
+  photoList: document.querySelector("#photo-list"),
+  count: document.querySelector("#count-select"),
+  border: document.querySelector("#border-toggle"),
+  lutInput: document.querySelector("#lut-input"),
+  preset: document.querySelector("#preset-select"),
+  metadata: [...document.querySelectorAll(".metadata-options input")],
+  preview: document.querySelector("#preview-canvas"),
+  emptyPreview: document.querySelector("#empty-preview"),
+  sheetCount: document.querySelector("#sheet-count"),
+  pdfButton: document.querySelector("#pdf-button"),
+  shareButton: document.querySelector("#share-button"),
+  pngButton: document.querySelector("#png-button"),
+  status: document.querySelector("#status"),
+};
+const state = {
+  photos: [],
+  lut: null,
+  lutName: "",
+  exifr: null,
+  dependencyPromises: new Map(),
+  busy: false,
+};
+
+function setStatus(message, kind = "info") {
+  elements.status.textContent = message;
+  elements.status.dataset.kind = kind;
+}
+
+function loadScript(key, url, globalName) {
+  if (window[globalName]) return Promise.resolve(window[globalName]);
+  if (state.dependencyPromises.has(key)) return state.dependencyPromises.get(key);
+
+  const promise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = url;
+    script.async = true;
+    script.onload = () => {
+      if (window[globalName]) resolve(window[globalName]);
+      else reject(new Error(`${key} loaded without exposing its expected API.`));
+    };
+    script.onerror = () => reject(new Error(`Could not load ${key} from ${url}. Check your internet connection and try again.`));
+    document.head.append(script);
+  });
+  state.dependencyPromises.set(key, promise);
+  promise.catch(() => {
+    if (state.dependencyPromises.get(key) === promise) state.dependencyPromises.delete(key);
+  });
+  return promise;
+}
+
+async function loadExifLibrary() {
+  if (state.exifr) return state.exifr;
+  state.exifr = await loadScript(
+    "EXIF reader",
+    "https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js",
+    "exifr",
+  );
+  return state.exifr;
+}
+
+function loadPdfLibrary() {
+  return loadScript(
+    "PDF exporter",
+    "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
+    "jspdf",
+  );
+}
+
+function formatExposure(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "";
+  if (value >= 1) return `${value}s`;
+  return `1/${Math.round(1 / value)}s`;
+}
+
+function formatDate(value) {
+  if (!value) return "";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).format(date);
+}
+
+function metadataCaption(photo) {
+  const selected = new Set(elements.metadata.filter((input) => input.checked).map((input) => input.value));
+  const meta = photo.metadata || {};
+  const parts = [];
+  if (selected.has("date") && meta.DateTimeOriginal) parts.push(formatDate(meta.DateTimeOriginal));
+  if (selected.has("camera")) {
+    const camera = [meta.Make, meta.Model].filter(Boolean).join(" ").replace(/^(\S+)\s+\1\b/, "$1");
+    if (camera) parts.push(camera);
+  }
+  if (selected.has("lens") && meta.LensModel) parts.push(meta.LensModel);
+  if (selected.has("exposure")) {
+    const exposure = [
+      Number.isFinite(meta.FNumber) ? `f/${meta.FNumber}` : "",
+      formatExposure(meta.ExposureTime),
+      Number.isFinite(meta.ISO) ? `ISO ${meta.ISO}` : "",
+    ].filter(Boolean).join(" ");
+    if (exposure) parts.push(exposure);
+  }
+  return parts.join(" · ");
+}
+
+async function extractMetadata(file) {
+  try {
+    const exifr = await loadExifLibrary();
+    return await exifr.parse(file, {
+      pick: ["DateTimeOriginal", "Make", "Model", "LensModel", "FNumber", "ExposureTime", "ISO"],
+    }) || {};
+  } catch (error) {
+    throw new Error(`EXIF data for ${file.name} could not be read: ${error.message}`);
+  }
+}
+
+function imageFromFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => resolve({ image, url });
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error(`${file.name} is not a supported image.`));
+    };
+    image.src = url;
+  });
+}
+
+async function selectPhotos(files) {
+  const accepted = [...files].filter((file) => file.type.startsWith("image/"));
+  if (!accepted.length) {
+    setStatus("Choose at least one image file.", "error");
+    return;
+  }
+  clearPhotos();
+  setStatus(`Loading ${accepted.length} ${accepted.length === 1 ? "photo" : "photos"}…`);
+  const metadataErrors = [];
+  const imageResults = await Promise.allSettled(accepted.map(imageFromFile));
+  for (let index = 0; index < accepted.length; index += 1) {
+    const result = imageResults[index];
+    if (result.status === "rejected") {
+      metadataErrors.push(result.reason.message);
+      continue;
+    }
+    let metadata = {};
+    try {
+      metadata = await extractMetadata(accepted[index]);
+    } catch (error) {
+      metadataErrors.push(error.message);
+    }
+    state.photos.push({
+      file: accepted[index],
+      image: result.value.image,
+      url: result.value.url,
+      metadata,
+    });
+  }
+  if (state.photos.length === 0) {
+    setStatus(metadataErrors.join(" "), "error");
+  } else {
+    renderPhotoList();
+    renderPreview();
+    const detail = metadataErrors.length
+      ? ` Some details could not be read: ${metadataErrors.join(" ")}`
+      : "";
+    setStatus(`${state.photos.length} ${state.photos.length === 1 ? "photo is" : "photos are"} ready.${detail}`, metadataErrors.length ? "warning" : "info");
+  }
+}
+
+function clearPhotos() {
+  for (const photo of state.photos) URL.revokeObjectURL(photo.url);
+  state.photos = [];
+  elements.photoList.replaceChildren();
+  elements.preview.getContext("2d").clearRect(0, 0, elements.preview.width, elements.preview.height);
+}
+
+function renderPhotoList() {
+  elements.photoList.replaceChildren();
+  for (const photo of state.photos) {
+    const thumb = document.createElement("div");
+    thumb.className = "photo-thumb";
+    const image = document.createElement("img");
+    image.src = photo.url;
+    image.alt = "";
+    const name = document.createElement("span");
+    name.textContent = photo.file.name;
+    thumb.append(image, name);
+    elements.photoList.append(thumb);
+  }
+}
+
+function geometry(count, width, height, visibleCount = count) {
+  const capacityGrid = GRID[count];
+  const scale = width / PAGE.width;
+  const marginX = width * (0.72 / LETTER.width);
+  const marginTop = height * (0.9 / LETTER.height);
+  const marginBottom = height * (0.65 / LETTER.height);
+  const gap = width * (0.28 / LETTER.width);
+  const availableWidth = width - 2 * marginX;
+  const availableHeight = height - marginTop - marginBottom;
+  const cellWidth = (availableWidth - (capacityGrid.columns - 1) * gap) / capacityGrid.columns;
+  const cellHeight = (availableHeight - (capacityGrid.rows - 1) * gap) / capacityGrid.rows;
+  const cardRatio = 3.5 / 4.25;
+  const singleWidthCap = width * (5 / LETTER.width);
+  const cardWidth = count === 1
+    ? Math.min(singleWidthCap, cellHeight * cardRatio)
+    : Math.min(cellWidth, cellHeight * cardRatio);
+  const cardHeight = cardWidth / cardRatio;
+  const visibleGrid = visibleCount === 1
+    ? { columns: 1 }
+    : visibleCount <= 2
+      ? { columns: 1 }
+      : visibleCount <= 4
+        ? { columns: 2 }
+        : visibleCount <= 6
+          ? { columns: 2 }
+          : { columns: 3 };
+  const visibleRows = Math.ceil(visibleCount / visibleGrid.columns);
+  const blockHeight = visibleRows * cardHeight + (visibleRows - 1) * gap;
+  const startY = (height - blockHeight) / 2;
+  const positions = [];
+  let placed = 0;
+  for (let row = 0; row < visibleRows; row += 1) {
+    const cardsInRow = Math.min(visibleGrid.columns, visibleCount - placed);
+    const rowWidth = cardsInRow * cardWidth + (cardsInRow - 1) * gap;
+    const startX = (width - rowWidth) / 2;
+    for (let column = 0; column < cardsInRow; column += 1) {
+      positions.push({
+        x: startX + column * (cardWidth + gap),
+        y: startY + row * (cardHeight + gap),
+        width: cardWidth,
+        height: cardHeight,
+      });
+    }
+    placed += cardsInRow;
+  }
+  return { positions, scale };
+}
+
+function drawCroppedImage(context, image, x, y, width, height) {
+  const sourceRatio = image.naturalWidth / image.naturalHeight;
+  const targetRatio = width / height;
+  let sourceX = 0;
+  let sourceY = 0;
+  let sourceWidth = image.naturalWidth;
+  let sourceHeight = image.naturalHeight;
+  if (sourceRatio > targetRatio) {
+    sourceWidth = image.naturalHeight * targetRatio;
+    sourceX = (image.naturalWidth - sourceWidth) / 2;
+  } else {
+    sourceHeight = image.naturalWidth / targetRatio;
+    sourceY = (image.naturalHeight - sourceHeight) / 2;
+  }
+  context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+}
+
+function applyLut(context, x, y, width, height, lut) {
+  const imageData = context.getImageData(x, y, width, height);
+  const pixels = imageData.data;
+  const max = lut.size - 1;
+  for (let index = 0; index < pixels.length; index += 4) {
+    const red = Math.max(0, Math.min(1, (pixels[index] / 255 - lut.domainMin[0]) / (lut.domainMax[0] - lut.domainMin[0]))) * max;
+    const green = Math.max(0, Math.min(1, (pixels[index + 1] / 255 - lut.domainMin[1]) / (lut.domainMax[1] - lut.domainMin[1]))) * max;
+    const blue = Math.max(0, Math.min(1, (pixels[index + 2] / 255 - lut.domainMin[2]) / (lut.domainMax[2] - lut.domainMin[2]))) * max;
+    const r0 = Math.floor(red);
+    const g0 = Math.floor(green);
+    const b0 = Math.floor(blue);
+    const r1 = Math.min(max, r0 + 1);
+    const g1 = Math.min(max, g0 + 1);
+    const b1 = Math.min(max, b0 + 1);
+    const fr = red - r0;
+    const fg = green - g0;
+    const fb = blue - b0;
+    for (let channel = 0; channel < 3; channel += 1) {
+      const sample = (r, g, b) => lut.values[((b * lut.size + g) * lut.size + r) * 3 + channel];
+      const c00 = sample(r0, g0, b0) * (1 - fr) + sample(r1, g0, b0) * fr;
+      const c10 = sample(r0, g1, b0) * (1 - fr) + sample(r1, g1, b0) * fr;
+      const c01 = sample(r0, g0, b1) * (1 - fr) + sample(r1, g0, b1) * fr;
+      const c11 = sample(r0, g1, b1) * (1 - fr) + sample(r1, g1, b1) * fr;
+      const c0 = c00 * (1 - fg) + c10 * fg;
+      const c1 = c01 * (1 - fg) + c11 * fg;
+      pixels[index + channel] = Math.round(Math.max(0, Math.min(1, c0 * (1 - fb) + c1 * fb)) * 255);
+    }
+  }
+  context.putImageData(imageData, x, y);
+}
+
+function drawCropMarks(context, card, scale) {
+  const offset = LETTER.dpi * 0.045 * scale;
+  const length = LETTER.dpi * 0.09 * scale;
+  const lineWidth = Math.max(1, LETTER.dpi * 0.006 * scale);
+  context.save();
+  context.strokeStyle = "#24231f";
+  context.lineWidth = lineWidth;
+  context.lineCap = "butt";
+  const right = card.x + card.width;
+  const bottom = card.y + card.height;
+  context.beginPath();
+  for (const x of [card.x, right]) {
+    const direction = x === card.x ? -1 : 1;
+    for (const y of [card.y, bottom]) {
+      const verticalDirection = y === card.y ? -1 : 1;
+      context.moveTo(x + direction * offset, y + verticalDirection * offset);
+      context.lineTo(x + direction * (offset + length), y + verticalDirection * offset);
+      context.moveTo(x + direction * offset, y + verticalDirection * offset);
+      context.lineTo(x + direction * offset, y + verticalDirection * (offset + length));
+    }
+  }
+  context.stroke();
+  context.restore();
+}
+
+function drawCard(context, photo, card, scale) {
+  const withBorder = elements.border.checked;
+  const imageX = withBorder ? card.x + card.width * (0.2 / 3.5) : card.x;
+  const imageY = withBorder ? card.y + card.height * (0.2 / 4.25) : card.y;
+  const imageWidth = withBorder ? card.width * (3.1 / 3.5) : card.width;
+  const imageHeight = withBorder ? card.height * (3.1 / 4.25) : card.height;
+  context.save();
+  context.fillStyle = "#fff";
+  context.fillRect(card.x, card.y, card.width, card.height);
+  if (state.lut) {
+    context.filter = "none";
+    drawCroppedImage(context, photo.image, imageX, imageY, imageWidth, imageHeight);
+    applyLut(context, Math.round(imageX), Math.round(imageY), Math.round(imageWidth), Math.round(imageHeight), state.lut);
+  } else {
+    context.filter = "none";
+    drawCroppedImage(context, photo.image, imageX, imageY, imageWidth, imageHeight);
+  }
+  if (withBorder) {
+    const caption = metadataCaption(photo);
+    if (caption) {
+      context.fillStyle = "#302e2a";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      const maxWidth = card.width * 0.88;
+      let fontSize = Math.max(11 * scale, card.width * 0.033);
+      context.font = `500 ${fontSize}px Georgia, "Times New Roman", serif`;
+      while (context.measureText(caption).width > maxWidth && fontSize > 8 * scale) {
+        fontSize -= scale;
+        context.font = `500 ${fontSize}px Georgia, "Times New Roman", serif`;
+      }
+      let text = caption;
+      while (context.measureText(text).width > maxWidth && text.length > 3) {
+        text = `${text.slice(0, -2)}…`;
+      }
+      const captionY = card.y + card.height * (3.77 / 4.25);
+      context.fillText(text, card.x + card.width / 2, captionY, maxWidth);
+    }
+  }
+  context.restore();
+  drawCropMarks(context, card, scale);
+}
+
+function renderPage(pageIndex, width = PAGE.width, height = PAGE.height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d", { willReadFrequently: Boolean(state.lut) });
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, width, height);
+  const count = Number(elements.count.value);
+  const firstPhoto = pageIndex * count;
+  const pagePhotos = state.photos.slice(firstPhoto, firstPhoto + count);
+  const { positions, scale } = geometry(count, width, height, pagePhotos.length);
+  const topLabelSize = Math.round(LETTER.dpi * 0.16 * scale);
+  context.fillStyle = "#34312d";
+  context.font = `600 ${topLabelSize}px system-ui, sans-serif`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("TOP ↑", width / 2, height * (0.34 / LETTER.height));
+  pagePhotos.forEach((photo, index) => drawCard(context, photo, positions[index], scale));
+  return canvas;
+}
+
+function renderPreview() {
+  const hasPhotos = state.photos.length > 0;
+  elements.photoCount.textContent = hasPhotos
+    ? `${state.photos.length} ${state.photos.length === 1 ? "photo" : "photos"} selected`
+    : "No photos yet";
+  elements.emptyPreview.hidden = hasPhotos;
+  elements.photoList.hidden = !hasPhotos;
+  elements.pdfButton.disabled = !hasPhotos || state.busy;
+  elements.shareButton.disabled = !hasPhotos || state.busy;
+  elements.pngButton.disabled = !hasPhotos || state.busy;
+  if (!hasPhotos) {
+    elements.sheetCount.textContent = "Add photos to begin";
+    return;
+  }
+  const count = Number(elements.count.value);
+  const pages = Math.ceil(state.photos.length / count);
+  elements.sheetCount.textContent = `${pages} ${pages === 1 ? "sheet" : "sheets"} · ${count} per sheet`;
+  try {
+    const previewPage = renderPage(0, elements.preview.width, elements.preview.height);
+    const context = elements.preview.getContext("2d");
+    context.clearRect(0, 0, elements.preview.width, elements.preview.height);
+    context.drawImage(previewPage, 0, 0);
+  } catch (error) {
+    setStatus(`Preview could not be rendered: ${error.message}`, "error");
+  }
+}
+
+function parseCube(source, filename) {
+  let size = 0;
+  let domainMin = [0, 0, 0];
+  let domainMax = [1, 1, 1];
+  const values = [];
+  for (const line of source.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const parts = trimmed.split(/\s+/);
+    if (parts[0] === "TITLE") continue;
+    if (parts[0] === "DOMAIN_MIN" || parts[0] === "DOMAIN_MAX") {
+      const domain = parts.slice(1).map(Number);
+      if (domain.length !== 3 || domain.some((value) => !Number.isFinite(value))) {
+        throw new Error(`${filename} has an invalid ${parts[0]} declaration.`);
+      }
+      if (parts[0] === "DOMAIN_MIN") domainMin = domain;
+      else domainMax = domain;
+      continue;
+    }
+    if (parts[0] === "LUT_3D_SIZE") {
+      size = Number(parts[1]);
+      if (!Number.isInteger(size) || size < 2 || size > 64) {
+        throw new Error(`${filename} has an unsupported LUT_3D_SIZE. Use a value from 2 to 64.`);
+      }
+      continue;
+    }
+    if (parts[0] === "LUT_1D_SIZE") {
+      throw new Error(`${filename} is a 1D LUT; this app requires a 3D .cube LUT.`);
+    }
+    if (parts.length === 3 && parts.every((part) => Number.isFinite(Number(part)))) {
+      values.push(Number(parts[0]), Number(parts[1]), Number(parts[2]));
+    }
+  }
+  if (!size) throw new Error(`${filename} does not declare LUT_3D_SIZE.`);
+  if (values.length !== size ** 3 * 3) {
+    throw new Error(`${filename} contains ${values.length / 3} color entries; ${size ** 3} are required for its ${size}³ LUT.`);
+  }
+  if (domainMin.some((value, index) => value >= domainMax[index])) {
+    throw new Error(`${filename} must have DOMAIN_MIN values below DOMAIN_MAX.`);
+  }
+  return { size, values, domainMin, domainMax };
+}
+
+async function loadPresetManifest() {
+  try {
+    const response = await fetch("presets/manifest.json");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const entries = await response.json();
+    if (!Array.isArray(entries)) throw new Error("manifest.json must contain a JSON array.");
+    for (const entry of entries) {
+      const item = typeof entry === "string" ? { title: entry, file: entry } : entry;
+      if (!item || typeof item.file !== "string" || typeof item.title !== "string") {
+        throw new Error("Each manifest item must be a filename or an object with title and file strings.");
+      }
+      const option = document.createElement("option");
+      option.value = item.file;
+      option.textContent = item.title;
+      elements.preset.append(option);
+    }
+  } catch (error) {
+    setStatus(`Included LUT presets could not be loaded: ${error.message}`, "warning");
+  }
+}
+
+async function selectLutFile(file) {
+  if (!file) return;
+  try {
+    state.lut = parseCube(await file.text(), file.name);
+    state.lutName = file.name;
+    let customOption = elements.preset.querySelector('[data-custom-lut="true"]');
+    if (!customOption) {
+      customOption = document.createElement("option");
+      customOption.value = "__custom__";
+      customOption.dataset.customLut = "true";
+      elements.preset.append(customOption);
+    }
+    customOption.textContent = `Custom: ${file.name}`;
+    elements.preset.value = "__custom__";
+    renderPreview();
+    setStatus(`Applied ${file.name}.`);
+  } catch (error) {
+    state.lut = null;
+    state.lutName = "";
+    elements.preset.value = "";
+    renderPreview();
+    setStatus(error.message, "error");
+  }
+}
+
+async function selectPreset(filename) {
+  if (filename === "__custom__") return;
+  if (!filename) {
+    state.lut = null;
+    state.lutName = "";
+    renderPreview();
+    return;
+  }
+  try {
+    const response = await fetch(`presets/${encodeURIComponent(filename)}`);
+    if (!response.ok) throw new Error(`Could not load ${filename} (HTTP ${response.status}).`);
+    state.lut = parseCube(await response.text(), filename);
+    state.lutName = filename;
+    renderPreview();
+    setStatus(`Applied ${filename}.`);
+  } catch (error) {
+    state.lut = null;
+    state.lutName = "";
+    elements.preset.value = "";
+    renderPreview();
+    setStatus(error.message, "error");
+  }
+}
+
+function setBusy(busy) {
+  state.busy = busy;
+  renderPreview();
+  elements.count.disabled = busy;
+  elements.border.disabled = busy;
+  elements.lutInput.disabled = busy;
+  elements.preset.disabled = busy;
+}
+
+function canvasToBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("The browser could not encode this print sheet as a PNG."));
+    }, "image/png");
+  });
+}
+
+function crc32(bytes) {
+  let crc = -1;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  return (crc ^ -1) >>> 0;
+}
+
+function write16(view, offset, value) {
+  view.setUint16(offset, value, true);
+}
+
+function write32(view, offset, value) {
+  view.setUint32(offset, value, true);
+}
+
+function zipStored(files) {
+  const encoder = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  for (const file of files) {
+    const filename = encoder.encode(file.name);
+    const data = file.bytes;
+    const checksum = crc32(data);
+    const localHeader = new Uint8Array(30 + filename.length);
+    const localView = new DataView(localHeader.buffer);
+    write32(localView, 0, 0x04034b50);
+    write16(localView, 4, 20);
+    write32(localView, 14, checksum);
+    write32(localView, 18, data.length);
+    write32(localView, 22, data.length);
+    write16(localView, 26, filename.length);
+    localHeader.set(filename, 30);
+    localParts.push(localHeader, data);
+
+    const centralHeader = new Uint8Array(46 + filename.length);
+    const centralView = new DataView(centralHeader.buffer);
+    write32(centralView, 0, 0x02014b50);
+    write16(centralView, 4, 20);
+    write16(centralView, 6, 20);
+    write32(centralView, 16, checksum);
+    write32(centralView, 20, data.length);
+    write32(centralView, 24, data.length);
+    write16(centralView, 28, filename.length);
+    write32(centralView, 42, offset);
+    centralHeader.set(filename, 46);
+    centralParts.push(centralHeader);
+    offset += localHeader.length + data.length;
+  }
+  const centralSize = centralParts.reduce((total, part) => total + part.length, 0);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  write32(endView, 0, 0x06054b50);
+  write16(endView, 8, files.length);
+  write16(endView, 10, files.length);
+  write32(endView, 12, centralSize);
+  write32(endView, 16, offset);
+  return new Blob([...localParts, ...centralParts, end], { type: "application/zip" });
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+function outputBaseName() {
+  return state.photos.length === 1
+    ? state.photos[0].file.name.replace(/\.[^.]+$/, "")
+    : "polaroid-prints";
+}
+
+async function renderAllPages(onPage) {
+  const count = Number(elements.count.value);
+  const total = Math.ceil(state.photos.length / count);
+  for (let pageIndex = 0; pageIndex < total; pageIndex += 1) {
+    setStatus(`Rendering sheet ${pageIndex + 1} of ${total} at ${LETTER.dpi} DPI…`);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await onPage(renderPage(pageIndex));
+  }
+}
+
+async function buildPdf() {
+  setBusy(true);
+  try {
+    setStatus("Loading the PDF exporter…");
+    const jspdf = await loadPdfLibrary();
+    const Pdf = jspdf.jsPDF;
+    if (typeof Pdf !== "function") throw new Error("The PDF library did not expose a jsPDF constructor.");
+    const pdf = new Pdf({ orientation: "portrait", unit: "pt", format: "letter", compress: true });
+    let pageIndex = 0;
+    await renderAllPages(async (canvas) => {
+      if (pageIndex > 0) pdf.addPage("letter", "portrait");
+      pdf.addImage(canvas, "PNG", 0, 0, 612, 792, undefined, "FAST");
+      pageIndex += 1;
+    });
+    return pdf;
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function exportPdf(share) {
+  try {
+    const pdf = await buildPdf();
+    const filename = `${outputBaseName()}-letter-print.pdf`;
+    if (share && navigator.share) {
+      const blob = pdf.output("blob");
+      const file = new File([blob], filename, { type: "application/pdf" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: "Polaroid Print Studio", text: "Letter-size photo prints" });
+          setStatus("PDF shared. Choose HP Smart to send it to your printer.");
+          return;
+        } catch (error) {
+          if (error.name === "AbortError") {
+            setStatus("Sharing was cancelled; your PDF was not sent.", "warning");
+            return;
+          }
+          throw new Error(`The share sheet failed: ${error.message}`);
+        }
+      }
+    }
+    pdf.save(filename);
+    setStatus(`Saved ${filename}. Print it at 100% / Actual Size.`);
+  } catch (error) {
+    setStatus(`PDF export failed: ${error.message}`, "error");
+  }
+}
+
+async function exportPngs() {
+  setBusy(true);
+  try {
+    const files = [];
+    let pageIndex = 0;
+    await renderAllPages(async (canvas) => {
+      const blob = await canvasToBlob(canvas);
+      files.push({
+        name: `sheet-${String(pageIndex + 1).padStart(2, "0")}.png`,
+        bytes: new Uint8Array(await blob.arrayBuffer()),
+      });
+      pageIndex += 1;
+    });
+    const archive = zipStored(files);
+    downloadBlob(archive, `${outputBaseName()}-letter-sheets.zip`);
+    setStatus(`Saved ${files.length} 300-DPI PNG ${files.length === 1 ? "sheet" : "sheets"} in a ZIP archive.`);
+  } catch (error) {
+    setStatus(`PNG export failed: ${error.message}`, "error");
+  } finally {
+    setBusy(false);
+  }
+}
+
+elements.photoInput.addEventListener("change", (event) => {
+  selectPhotos(event.target.files);
+  event.target.value = "";
+});
+elements.count.addEventListener("change", renderPreview);
+elements.border.addEventListener("change", renderPreview);
+elements.metadata.forEach((input) => input.addEventListener("change", renderPreview));
+elements.lutInput.addEventListener("change", (event) => selectLutFile(event.target.files[0]));
+elements.preset.addEventListener("change", (event) => selectPreset(event.target.value));
+elements.pdfButton.addEventListener("click", () => exportPdf(false));
+elements.shareButton.addEventListener("click", () => exportPdf(true));
+elements.pngButton.addEventListener("click", exportPngs);
+
+loadPresetManifest();

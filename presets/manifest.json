@@ -1,0 +1,86 @@
+[
+  {
+    "title": "Agfa Vista 200 · Color negative",
+    "file": "agfa-vista-200.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/negative_color/agfa_vista_200.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Fujifilm Superia 200 · Color negative",
+    "file": "fuji-superia-200.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/negative_color/fuji_superia_200.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Kodak Ektar 100 · Color negative",
+    "file": "kodak-ektar-100.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/negative_color/kodak_ektar_100.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Kodak Portra 160 NC · Color negative",
+    "file": "kodak-portra-160-nc.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/negative_color/kodak_portra_160_nc.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Polaroid PX-70 · Instant",
+    "file": "polaroid-px-70.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/instant_consumer/polaroid_px-70.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Polaroid Time Zero · Expired instant",
+    "file": "polaroid-time-zero-expired.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/instant_consumer/polaroid_time_zero_expired.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Kodak Tri-X 400 · Black & white",
+    "file": "kodak-tri-x-400.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/bw/kodak_tri-x_400.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Ilford HP5 Plus 400 · Film-Luts",
+    "file": "ilford-hp5-plus-400.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/bw/ilford_hp_5_plus_400.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "CineStill 800T · Color negative",
+    "file": "cinestill-800t.cube",
+    "source": "https://github.com/TrondW/glassmeter-film-looks/blob/6a65ee016120d6fc3e17219c8a7d7a1d187abd90/luts/cube-srgb-33/cinestill-800t.cube",
+    "license": "CC BY 4.0"
+  },
+  {
+    "title": "Fujifilm Pro 400H · Color negative",
+    "file": "fuji-pro-400h.cube",
+    "source": "https://github.com/TrondW/glassmeter-film-looks/blob/6a65ee016120d6fc3e17219c8a7d7a1d187abd90/luts/cube-srgb-33/fuji-pro-400h.cube",
+    "license": "CC BY 4.0"
+  },
+  {
+    "title": "Fujifilm Velvia 100 · Slide",
+    "file": "fuji-velvia-100.cube",
+    "source": "https://github.com/TrondW/glassmeter-film-looks/blob/6a65ee016120d6fc3e17219c8a7d7a1d187abd90/luts/cube-srgb-33/fuji-velvia-100.cube",
+    "license": "CC BY 4.0"
+  },
+  {
+    "title": "Ilford HP5 Plus 400 · GlassMeter",
+    "file": "ilford-hp5-400-v2.cube",
+    "source": "https://github.com/TrondW/glassmeter-film-looks/blob/6a65ee016120d6fc3e17219c8a7d7a1d187abd90/luts/cube-srgb-33/ilford-hp5-400-v2.cube",
+    "license": "CC BY 4.0"
+  },
+  {
+    "title": "Kodak Gold 200 · Color negative",
+    "file": "kodak-gold-200.cube",
+    "source": "https://github.com/TrondW/glassmeter-film-looks/blob/6a65ee016120d6fc3e17219c8a7d7a1d187abd90/luts/cube-srgb-33/kodak-gold-200.cube",
+    "license": "CC BY 4.0"
+  },
+  {
+    "title": "Kodak Portra 400 · Color negative",
+    "file": "kodak-portra-400.cube",
+    "source": "https://github.com/TrondW/glassmeter-film-looks/blob/6a65ee016120d6fc3e17219c8a7d7a1d187abd90/luts/cube-srgb-33/kodak-portra-400.cube",
+    "license": "CC BY 4.0"
+  }
+]
