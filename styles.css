@@ -504,6 +504,89 @@ small {
   font-size: .82rem;
 }
 
+.caption-style-fieldset {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0 0;
+  padding: 18px 0 0;
+  border: 0;
+  border-top: 1px solid #eee9e0;
+}
+
+.caption-style-fieldset legend {
+  padding: 0;
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.caption-style-fieldset legend small {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+}
+
+.caption-style-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.caption-style-controls .field:last-child {
+  grid-column: 1 / -1;
+}
+
+.caption-style-controls input[type="color"] {
+  width: 100%;
+  min-height: 43px;
+  padding: 4px;
+  border: 1px solid #dcd5ca;
+  border-radius: 9px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.caption-style-preview {
+  position: relative;
+  width: min(100%, 180px);
+  aspect-ratio: 3.5 / 4.25;
+  margin: 0 auto;
+  border: 1px solid #e1dace;
+  background: #fff;
+  box-shadow: 0 5px 15px rgba(42, 34, 24, .12);
+}
+
+.caption-style-preview::before {
+  position: absolute;
+  inset: 4.7% 5.7% 22%;
+  background:
+    linear-gradient(150deg, transparent 38%, rgba(255, 255, 255, .26) 38.5% 51%, transparent 51.5%),
+    linear-gradient(30deg, #6e7460, #c58f66 48%, #4f6370);
+  content: "";
+}
+
+.caption-style-preview span {
+  position: absolute;
+  right: 6%;
+  bottom: 7%;
+  left: 6%;
+  overflow: hidden;
+  font-size: .72rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caption-style-preview[data-placement="image-bottom"] span {
+  bottom: 28%;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, .8);
+}
+
+.caption-style-preview[data-placement="image-top"] span {
+  top: 8%;
+  bottom: auto;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, .8);
+}
+
 .crop-fieldset {
   display: grid;
   gap: 14px;

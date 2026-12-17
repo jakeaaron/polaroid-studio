@@ -11,6 +11,7 @@ A mobile-first, browser-only photo editor for Letter-size (8.5 × 11 in) print s
 - Choose 1, 2, 4, 6, or 9 prints per sheet, with or without a Polaroid border.
 - Reposition each photo's crop independently and preview the result on the print sheet.
 - Choose which available EXIF details appear in captions, and add an optional custom caption to each photo.
+- Set caption font, color, and placement in the white margin or over the image, with a live style sample.
 - Export multi-sheet PDFs or 300-DPI PNG sheets (bundled in a ZIP).
 - Share the PDF from supported mobile browsers, including to HP Smart.
 - Crop ticks are drawn in the waste area outside each card, with a `TOP ↑` alignment label.

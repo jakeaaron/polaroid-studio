@@ -2,6 +2,11 @@
 
 const LETTER = { width: 8.5, height: 11, dpi: 300 };
 const PAGE = { width: Math.round(LETTER.width * LETTER.dpi), height: Math.round(LETTER.height * LETTER.dpi) };
+const CAPTION_FONTS = {
+  serif: 'Georgia, "Times New Roman", serif',
+  sans: 'system-ui, sans-serif',
+  mono: '"Courier New", monospace',
+};
 const GRID = {
   1: { columns: 1, rows: 1 },
   2: { columns: 1, rows: 2 },
@@ -21,6 +26,11 @@ const elements = {
   lutInput: document.querySelector("#lut-input"),
   presetGrid: document.querySelector("#preset-grid"),
   metadata: [...document.querySelectorAll(".metadata-options input")],
+  captionFont: document.querySelector("#caption-font"),
+  captionPlacement: document.querySelector("#caption-placement"),
+  captionColor: document.querySelector("#caption-color"),
+  captionStylePreview: document.querySelector("#caption-style-preview"),
+  captionStylePreviewText: document.querySelector("#caption-style-preview-text"),
   cropPhoto: document.querySelector("#crop-photo-select"),
   cropX: document.querySelector("#crop-x"),
   cropXLabel: document.querySelector("#crop-x-label"),
@@ -133,6 +143,16 @@ function metadataCaption(photo) {
     if (exposure) parts.push(exposure);
   }
   return parts.join(" · ");
+}
+
+function renderCaptionStylePreview() {
+  const photo = state.photos[state.cropPhotoIndex];
+  const caption = photo ? metadataCaption(photo) : "";
+  const fontFamily = CAPTION_FONTS[elements.captionFont.value] || CAPTION_FONTS.serif;
+  elements.captionStylePreview.dataset.placement = elements.captionPlacement.value;
+  elements.captionStylePreviewText.textContent = caption || "Sample caption";
+  elements.captionStylePreviewText.style.fontFamily = fontFamily;
+  elements.captionStylePreviewText.style.color = elements.captionColor.value;
 }
 
 async function extractMetadata(file) {
@@ -430,26 +450,42 @@ function drawCard(context, photo, card, scale) {
     context.filter = "none";
     drawCroppedImage(context, photo.image, imageX, imageY, imageWidth, imageHeight, photo);
   }
-  if (withBorder) {
-    const caption = metadataCaption(photo);
-    if (caption) {
-      context.fillStyle = "#302e2a";
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      const maxWidth = card.width * 0.88;
-      let fontSize = Math.max(11 * scale, card.width * 0.033);
-      context.font = `500 ${fontSize}px Georgia, "Times New Roman", serif`;
-      while (context.measureText(caption).width > maxWidth && fontSize > 8 * scale) {
-        fontSize -= scale;
-        context.font = `500 ${fontSize}px Georgia, "Times New Roman", serif`;
-      }
-      let text = caption;
-      while (context.measureText(text).width > maxWidth && text.length > 3) {
-        text = `${text.slice(0, -2)}…`;
-      }
-      const captionY = card.y + card.height * (3.77 / 4.25);
-      context.fillText(text, card.x + card.width / 2, captionY, maxWidth);
+  const caption = metadataCaption(photo);
+  const placement = elements.captionPlacement.value;
+  if (caption && (placement !== "border" || withBorder)) {
+    const overImage = placement !== "border";
+    context.fillStyle = elements.captionColor.value;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    const maxWidth = (overImage ? imageWidth : card.width) * (overImage ? 0.86 : 0.88);
+    let fontSize = Math.max(11 * scale, card.width * 0.033);
+    const fontFamily = CAPTION_FONTS[elements.captionFont.value] || CAPTION_FONTS.serif;
+    context.font = `500 ${fontSize}px ${fontFamily}`;
+    while (context.measureText(caption).width > maxWidth && fontSize > 8 * scale) {
+      fontSize -= scale;
+      context.font = `500 ${fontSize}px ${fontFamily}`;
     }
+    let text = caption;
+    while (context.measureText(text).width > maxWidth && text.length > 3) {
+      text = `${text.slice(0, -2)}…`;
+    }
+    const captionY = placement === "border"
+      ? card.y + card.height * (3.77 / 4.25)
+      : placement === "image-top"
+        ? imageY + imageHeight * 0.1
+        : imageY + imageHeight * 0.9;
+    if (overImage) {
+      const color = elements.captionColor.value.match(/^#([0-9a-f]{6})$/i);
+      if (color) {
+        const hex = color[1];
+        const brightness = (Number.parseInt(hex.slice(0, 2), 16) * 299
+          + Number.parseInt(hex.slice(2, 4), 16) * 587
+          + Number.parseInt(hex.slice(4, 6), 16) * 114) / 1000;
+        context.shadowColor = brightness > 145 ? "rgba(0, 0, 0, .8)" : "rgba(255, 255, 255, .9)";
+        context.shadowBlur = Math.max(1, scale * 5);
+      }
+    }
+    context.fillText(text, card.x + card.width / 2, captionY, maxWidth);
   }
   context.restore();
   drawCropMarks(context, card, scale);
@@ -477,6 +513,7 @@ function renderPage(pageIndex, width = PAGE.width, height = PAGE.height) {
 }
 
 function renderPreview() {
+  renderCaptionStylePreview();
   const hasPhotos = state.photos.length > 0;
   elements.lutAmount.value = String(state.lutAmount);
   elements.lutAmountLabel.textContent = `${state.lutAmount}%`;
@@ -760,6 +797,9 @@ function setBusy(busy) {
   elements.lutAmount.disabled = !state.lut || busy;
   elements.border.disabled = busy;
   elements.lutInput.disabled = busy;
+  elements.captionFont.disabled = busy;
+  elements.captionPlacement.disabled = busy;
+  elements.captionColor.disabled = busy;
   for (const button of state.presetButtons.values()) button.disabled = busy;
 }
 
@@ -953,6 +993,9 @@ elements.border.addEventListener("change", () => {
   renderPreview();
 });
 elements.metadata.forEach((input) => input.addEventListener("change", renderPreview));
+elements.captionFont.addEventListener("change", renderPreview);
+elements.captionPlacement.addEventListener("change", renderPreview);
+elements.captionColor.addEventListener("input", renderPreview);
 elements.cropPhoto.addEventListener("change", () => {
   state.cropPhotoIndex = Number(elements.cropPhoto.value);
   renderCropControls();

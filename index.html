@@ -74,6 +74,35 @@
           </div>
         </fieldset>
 
+        <fieldset class="caption-style-fieldset">
+          <legend>Caption appearance <small>Previewed on the print sheet and in this sample</small></legend>
+          <div class="caption-style-controls">
+            <label class="field" for="caption-font">
+              <span>Font</span>
+              <select id="caption-font">
+                <option value="serif">Classic serif</option>
+                <option value="sans">Clean sans serif</option>
+                <option value="mono">Typewriter</option>
+              </select>
+            </label>
+            <label class="field" for="caption-placement">
+              <span>Placement</span>
+              <select id="caption-placement">
+                <option value="border">Bottom white margin</option>
+                <option value="image-bottom">Over image · bottom</option>
+                <option value="image-top">Over image · top</option>
+              </select>
+            </label>
+            <label class="field" for="caption-color">
+              <span>Text color</span>
+              <input id="caption-color" type="color" value="#302e2a">
+            </label>
+          </div>
+          <div class="caption-style-preview" id="caption-style-preview" data-placement="border" aria-label="Caption appearance sample">
+            <span id="caption-style-preview-text">Sample caption</span>
+          </div>
+        </fieldset>
+
         <fieldset class="crop-fieldset">
           <legend>Photo crop <small>Reposition the selected photo within its print frame</small></legend>
           <label class="field" for="crop-photo-select">
