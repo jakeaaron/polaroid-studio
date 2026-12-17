@@ -11,12 +11,15 @@ const GRID = {
 };
 const elements = {
   photoInput: document.querySelector("#photo-input"),
+  choosePhotos: document.querySelector("#choose-photos-button"),
   photoCount: document.querySelector("#photo-count"),
   photoList: document.querySelector("#photo-list"),
   count: document.querySelector("#count-select"),
+  lutAmount: document.querySelector("#lut-amount"),
+  lutAmountLabel: document.querySelector("#lut-amount-label"),
   border: document.querySelector("#border-toggle"),
   lutInput: document.querySelector("#lut-input"),
-  preset: document.querySelector("#preset-select"),
+  presetGrid: document.querySelector("#preset-grid"),
   metadata: [...document.querySelectorAll(".metadata-options input")],
   preview: document.querySelector("#preview-canvas"),
   emptyPreview: document.querySelector("#empty-preview"),
@@ -30,6 +33,15 @@ const state = {
   photos: [],
   lut: null,
   lutName: "",
+  lutAmount: 100,
+  selectedPreset: "",
+  customLut: null,
+  customLutName: "",
+  presets: [],
+  presetButtons: new Map(),
+  previewCache: new Map(),
+  previewGeneration: 0,
+  presetLoadGeneration: 0,
   exifr: null,
   dependencyPromises: new Map(),
   busy: false,
@@ -173,6 +185,8 @@ async function selectPhotos(files) {
   } else {
     renderPhotoList();
     renderPreview();
+    renderPresetCards();
+    void refreshPresetPreviews();
     const detail = metadataErrors.length
       ? ` Some details could not be read: ${metadataErrors.join(" ")}`
       : "";
@@ -181,10 +195,13 @@ async function selectPhotos(files) {
 }
 
 function clearPhotos() {
+  state.previewGeneration += 1;
+  state.previewCache.clear();
   for (const photo of state.photos) URL.revokeObjectURL(photo.url);
   state.photos = [];
   elements.photoList.replaceChildren();
   elements.preview.getContext("2d").clearRect(0, 0, elements.preview.width, elements.preview.height);
+  renderPresetCards();
 }
 
 function renderPhotoList() {
@@ -267,14 +284,18 @@ function drawCroppedImage(context, image, x, y, width, height) {
   context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
 }
 
-function applyLut(context, x, y, width, height, lut) {
+function applyLut(context, x, y, width, height, lut, amount = 1) {
   const imageData = context.getImageData(x, y, width, height);
   const pixels = imageData.data;
+  const strength = Math.max(0, Math.min(1, amount));
   const max = lut.size - 1;
   for (let index = 0; index < pixels.length; index += 4) {
-    const red = Math.max(0, Math.min(1, (pixels[index] / 255 - lut.domainMin[0]) / (lut.domainMax[0] - lut.domainMin[0]))) * max;
-    const green = Math.max(0, Math.min(1, (pixels[index + 1] / 255 - lut.domainMin[1]) / (lut.domainMax[1] - lut.domainMin[1]))) * max;
-    const blue = Math.max(0, Math.min(1, (pixels[index + 2] / 255 - lut.domainMin[2]) / (lut.domainMax[2] - lut.domainMin[2]))) * max;
+    const originalRed = pixels[index];
+    const originalGreen = pixels[index + 1];
+    const originalBlue = pixels[index + 2];
+    const red = Math.max(0, Math.min(1, (originalRed / 255 - lut.domainMin[0]) / (lut.domainMax[0] - lut.domainMin[0]))) * max;
+    const green = Math.max(0, Math.min(1, (originalGreen / 255 - lut.domainMin[1]) / (lut.domainMax[1] - lut.domainMin[1]))) * max;
+    const blue = Math.max(0, Math.min(1, (originalBlue / 255 - lut.domainMin[2]) / (lut.domainMax[2] - lut.domainMin[2]))) * max;
     const r0 = Math.floor(red);
     const g0 = Math.floor(green);
     const b0 = Math.floor(blue);
@@ -292,7 +313,9 @@ function applyLut(context, x, y, width, height, lut) {
       const c11 = sample(r0, g1, b1) * (1 - fr) + sample(r1, g1, b1) * fr;
       const c0 = c00 * (1 - fg) + c10 * fg;
       const c1 = c01 * (1 - fg) + c11 * fg;
-      pixels[index + channel] = Math.round(Math.max(0, Math.min(1, c0 * (1 - fb) + c1 * fb)) * 255);
+      const transformed = Math.max(0, Math.min(1, c0 * (1 - fb) + c1 * fb)) * 255;
+      const original = channel === 0 ? originalRed : channel === 1 ? originalGreen : originalBlue;
+      pixels[index + channel] = Math.round(original * (1 - strength) + transformed * strength);
     }
   }
   context.putImageData(imageData, x, y);
@@ -335,7 +358,7 @@ function drawCard(context, photo, card, scale) {
   if (state.lut) {
     context.filter = "none";
     drawCroppedImage(context, photo.image, imageX, imageY, imageWidth, imageHeight);
-    applyLut(context, Math.round(imageX), Math.round(imageY), Math.round(imageWidth), Math.round(imageHeight), state.lut);
+    applyLut(context, Math.round(imageX), Math.round(imageY), Math.round(imageWidth), Math.round(imageHeight), state.lut, state.lutAmount / 100);
   } else {
     context.filter = "none";
     drawCroppedImage(context, photo.image, imageX, imageY, imageWidth, imageHeight);
@@ -388,6 +411,9 @@ function renderPage(pageIndex, width = PAGE.width, height = PAGE.height) {
 
 function renderPreview() {
   const hasPhotos = state.photos.length > 0;
+  elements.lutAmount.value = String(state.lutAmount);
+  elements.lutAmountLabel.textContent = `${state.lutAmount}%`;
+  elements.lutAmount.disabled = !state.lut || state.busy;
   elements.photoCount.textContent = hasPhotos
     ? `${state.photos.length} ${state.photos.length === 1 ? "photo" : "photos"} selected`
     : "No photos yet";
@@ -458,7 +484,7 @@ function parseCube(source, filename) {
 
 async function loadPresetManifest() {
   try {
-    const response = await fetch("presets/manifest.json");
+    const response = await fetch("presets/manifest.json", { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const entries = await response.json();
     if (!Array.isArray(entries)) throw new Error("manifest.json must contain a JSON array.");
@@ -467,60 +493,193 @@ async function loadPresetManifest() {
       if (!item || typeof item.file !== "string" || typeof item.title !== "string") {
         throw new Error("Each manifest item must be a filename or an object with title and file strings.");
       }
-      const option = document.createElement("option");
-      option.value = item.file;
-      option.textContent = item.title;
-      elements.preset.append(option);
+      state.presets.push({ title: item.title, file: item.file });
     }
   } catch (error) {
     setStatus(`Included LUT presets could not be loaded: ${error.message}`, "warning");
+  }
+  renderPresetCards();
+  void refreshPresetPreviews();
+}
+
+function presetButtonKey(filename) {
+  return filename || "";
+}
+
+function renderPresetCards() {
+  elements.presetGrid.replaceChildren();
+  state.presetButtons.clear();
+  const entries = [
+    { title: "Original", file: "", isOriginal: true },
+    ...state.presets,
+  ];
+  if (state.customLut) entries.push({ title: `Custom: ${state.customLutName}`, file: "__custom__" });
+
+  for (const preset of entries) {
+    const button = document.createElement("button");
+    button.className = "preset-card";
+    button.type = "button";
+    button.dataset.presetFile = preset.file;
+    button.setAttribute("aria-pressed", String(state.selectedPreset === preset.file));
+    button.setAttribute("aria-label", `${preset.title}${preset.file ? " film simulation" : ", no film simulation"}`);
+    button.disabled = state.busy;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 144;
+    canvas.height = 108;
+    canvas.setAttribute("aria-hidden", "true");
+    const status = document.createElement("span");
+    status.className = "preset-card-status";
+    const title = document.createElement("span");
+    title.className = "preset-card-title";
+    title.textContent = preset.title;
+    button.append(canvas, title, status);
+    button.addEventListener("click", () => selectPreset(preset.file));
+    elements.presetGrid.append(button);
+    state.presetButtons.set(presetButtonKey(preset.file), button);
+
+    if (!state.photos.length) {
+      status.textContent = "Choose a photo";
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#eee8dd";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    } else if (preset.isOriginal) {
+      status.textContent = "No LUT";
+      drawCroppedImage(canvas.getContext("2d"), state.photos[0].image, 0, 0, canvas.width, canvas.height);
+    } else {
+      status.textContent = "Preparing preview…";
+    }
+
+    const cached = state.photos.length && !preset.isOriginal
+      ? state.previewCache.get(`${state.photos[0].url}|${preset.file}`)
+      : null;
+    if (cached) drawCachedPresetPreview(button, cached, state.previewGeneration);
+  }
+}
+
+function drawCachedPresetPreview(button, dataUrl, generation) {
+  const image = new Image();
+  image.onload = () => {
+    if (generation !== state.previewGeneration || !button.isConnected) return;
+    const canvas = button.querySelector("canvas");
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    button.querySelector(".preset-card-status").textContent = "Preview ready";
+  };
+  image.src = dataUrl;
+}
+
+async function refreshPresetPreviews() {
+  const generation = ++state.previewGeneration;
+  const photo = state.photos[0];
+  if (!photo) return;
+
+  for (const preset of state.presets) {
+    if (generation !== state.previewGeneration) return;
+    const button = state.presetButtons.get(presetButtonKey(preset.file));
+    if (!button) continue;
+    const cacheKey = `${photo.url}|${preset.file}`;
+    const cached = state.previewCache.get(cacheKey);
+    if (cached) {
+      drawCachedPresetPreview(button, cached, generation);
+      continue;
+    }
+    try {
+      const response = await fetch(`presets/${encodeURIComponent(preset.file)}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const lut = parseCube(await response.text(), preset.file);
+      if (generation !== state.previewGeneration) return;
+      const canvas = button.querySelector("canvas");
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      drawCroppedImage(context, photo.image, 0, 0, canvas.width, canvas.height);
+      applyLut(context, 0, 0, canvas.width, canvas.height, lut);
+      state.previewCache.set(cacheKey, canvas.toDataURL("image/jpeg", .82));
+      button.querySelector(".preset-card-status").textContent = "Preview ready";
+    } catch (error) {
+      if (generation !== state.previewGeneration) return;
+      button.querySelector(".preset-card-status").textContent = "Preview unavailable";
+      button.title = `Could not preview ${preset.title}: ${error.message}`;
+    }
+  }
+
+  if (state.customLut && generation === state.previewGeneration) {
+    const button = state.presetButtons.get("__custom__");
+    if (button) {
+      const canvas = button.querySelector("canvas");
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      drawCroppedImage(context, photo.image, 0, 0, canvas.width, canvas.height);
+      applyLut(context, 0, 0, canvas.width, canvas.height, state.customLut);
+      button.querySelector(".preset-card-status").textContent = "Preview ready";
+    }
   }
 }
 
 async function selectLutFile(file) {
   if (!file) return;
   try {
-    state.lut = parseCube(await file.text(), file.name);
+    state.customLut = parseCube(await file.text(), file.name);
+    state.customLutName = file.name;
+    state.selectedPreset = "__custom__";
+    state.lut = state.customLut;
     state.lutName = file.name;
-    let customOption = elements.preset.querySelector('[data-custom-lut="true"]');
-    if (!customOption) {
-      customOption = document.createElement("option");
-      customOption.value = "__custom__";
-      customOption.dataset.customLut = "true";
-      elements.preset.append(customOption);
-    }
-    customOption.textContent = `Custom: ${file.name}`;
-    elements.preset.value = "__custom__";
     renderPreview();
+    renderPresetCards();
+    void refreshPresetPreviews();
     setStatus(`Applied ${file.name}.`);
   } catch (error) {
+    state.customLut = null;
+    state.customLutName = "";
+    state.selectedPreset = "";
     state.lut = null;
     state.lutName = "";
-    elements.preset.value = "";
     renderPreview();
+    renderPresetCards();
     setStatus(error.message, "error");
   }
 }
 
 async function selectPreset(filename) {
-  if (filename === "__custom__") return;
+  const generation = ++state.presetLoadGeneration;
+  state.selectedPreset = filename;
+  for (const [key, button] of state.presetButtons) {
+    button.setAttribute("aria-pressed", String(key === filename));
+  }
+  if (filename === "__custom__") {
+    state.lut = state.customLut;
+    state.lutName = state.customLutName;
+    renderPreview();
+    setStatus(`Applied ${state.customLutName}.`);
+    return;
+  }
   if (!filename) {
     state.lut = null;
     state.lutName = "";
     renderPreview();
+    setStatus("Showing the original photo with no film LUT.");
     return;
   }
   try {
-    const response = await fetch(`presets/${encodeURIComponent(filename)}`);
-    if (!response.ok) throw new Error(`Could not load ${filename} (HTTP ${response.status}).`);
-    state.lut = parseCube(await response.text(), filename);
-    state.lutName = filename;
-    renderPreview();
-    setStatus(`Applied ${filename}.`);
-  } catch (error) {
+    if (state.lut && state.lutName === filename) return;
     state.lut = null;
     state.lutName = "";
-    elements.preset.value = "";
+    renderPreview();
+    setStatus("Loading film simulation…");
+    const response = await fetch(`presets/${encodeURIComponent(filename)}`);
+    if (!response.ok) throw new Error(`Could not load ${filename} (HTTP ${response.status}).`);
+    const lut = parseCube(await response.text(), filename);
+    if (generation !== state.presetLoadGeneration) return;
+    state.lut = lut;
+    state.lutName = filename;
+    renderPreview();
+    const preset = state.presets.find((entry) => entry.file === filename);
+    setStatus(`Applied ${preset ? preset.title : filename}.`);
+  } catch (error) {
+    if (generation !== state.presetLoadGeneration) return;
+    state.selectedPreset = "";
+    state.lut = null;
+    state.lutName = "";
+    for (const [key, button] of state.presetButtons) {
+      button.setAttribute("aria-pressed", String(key === ""));
+    }
     renderPreview();
     setStatus(error.message, "error");
   }
@@ -530,9 +689,10 @@ function setBusy(busy) {
   state.busy = busy;
   renderPreview();
   elements.count.disabled = busy;
+  elements.lutAmount.disabled = !state.lut || busy;
   elements.border.disabled = busy;
   elements.lutInput.disabled = busy;
-  elements.preset.disabled = busy;
+  for (const button of state.presetButtons.values()) button.disabled = busy;
 }
 
 function canvasToBlob(canvas) {
@@ -702,15 +862,27 @@ async function exportPngs() {
   }
 }
 
+elements.choosePhotos.addEventListener("click", () => {
+  try {
+    if (typeof elements.photoInput.showPicker === "function") elements.photoInput.showPicker();
+    else elements.photoInput.click();
+  } catch (error) {
+    setStatus(`Could not open the photo picker: ${error.message}`, "error");
+  }
+});
 elements.photoInput.addEventListener("change", (event) => {
   selectPhotos(event.target.files);
   event.target.value = "";
 });
 elements.count.addEventListener("change", renderPreview);
+elements.lutAmount.addEventListener("input", () => {
+  state.lutAmount = Number(elements.lutAmount.value);
+  elements.lutAmountLabel.textContent = `${state.lutAmount}%`;
+  renderPreview();
+});
 elements.border.addEventListener("change", renderPreview);
 elements.metadata.forEach((input) => input.addEventListener("change", renderPreview));
 elements.lutInput.addEventListener("change", (event) => selectLutFile(event.target.files[0]));
-elements.preset.addEventListener("change", (event) => selectPreset(event.target.value));
 elements.pdfButton.addEventListener("click", () => exportPdf(false));
 elements.shareButton.addEventListener("click", () => exportPdf(true));
 elements.pngButton.addEventListener("click", exportPngs);

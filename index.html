@@ -29,14 +29,15 @@
           </div>
           <span id="photo-count" class="quiet">No photos yet</span>
         </div>
-        <label class="upload-button">
+        <button id="choose-photos-button" class="upload-button" type="button" aria-describedby="upload-help">
           <span class="upload-icon" aria-hidden="true">＋</span>
-          <span><strong>Choose photos</strong><small>JPG, PNG, HEIC and other camera-roll images</small></span>
-          <input id="photo-input" type="file" accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.tif,.tiff,.bmp,.avif" multiple>
-        </label>
+          <span><strong>Choose photos</strong><small id="upload-help">JPG, PNG, HEIC and other camera-roll images</small></span>
+        </button>
+        <input id="photo-input" class="visually-hidden" type="file" accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.tif,.tiff,.bmp,.avif" multiple aria-label="Select photos from your device">
         <div id="photo-list" class="photo-list" aria-live="polite"></div>
       </section>
 
+      <div class="workspace">
       <section class="panel controls-panel" aria-labelledby="edit-heading">
         <div class="section-heading">
           <div>
@@ -46,11 +47,14 @@
         </div>
 
         <div class="control-grid">
-          <label class="field">
-            <span>Film simulation <small>(actual 3D LUT)</small></span>
-            <select id="preset-select">
-              <option value="">Original (no LUT)</option>
-            </select>
+          <div class="field preset-selector">
+            <span>Film simulation <small>Actual LUT previews on your first selected photo</small></span>
+            <div id="preset-grid" class="preset-grid" role="group" aria-label="Film simulation previews"></div>
+          </div>
+          <label class="field lut-intensity-field">
+            <span class="range-heading">Film intensity <output id="lut-amount-label" for="lut-amount">100%</output></span>
+            <input id="lut-amount" type="range" min="0" max="100" step="1" value="100" aria-label="Film simulation intensity" disabled>
+            <small>Blend the selected film look with the original photo.</small>
           </label>
           <label class="field">
             <span>Prints per Letter sheet</span>
@@ -109,6 +113,7 @@
           <button id="png-button" class="button button-secondary" type="button" disabled>Download PNG sheets</button>
         </div>
       </section>
+      </div>
 
       <details class="credits">
         <summary>Film LUT credits and licenses</summary>

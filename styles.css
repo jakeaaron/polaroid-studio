@@ -99,6 +99,23 @@ h1 {
   box-shadow: 0 9px 26px rgba(67, 50, 25, .035);
 }
 
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  align-items: start;
+  gap: 0 14px;
+}
+
+.workspace > .panel {
+  min-width: 0;
+  margin: 14px 0;
+}
+
+.preview-panel {
+  position: sticky;
+  top: 14px;
+}
+
 .section-heading {
   display: flex;
   align-items: flex-end;
@@ -125,32 +142,34 @@ small {
   font-size: .78rem;
 }
 
-#photo-input {
+.visually-hidden {
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 .upload-button {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
+  width: 100%;
   min-height: 76px;
   padding: 14px 16px;
   border: 1px dashed #c9bbaa;
   border-radius: 13px;
   background: #fcfaf5;
+  color: var(--ink);
   cursor: pointer;
+  text-align: left;
   transition: border-color .16s ease, background .16s ease;
 }
 
 .upload-button:hover,
-.upload-button:focus-within {
+.upload-button:focus-visible {
   border-color: var(--accent);
   background: #fff8f1;
 }
@@ -216,7 +235,7 @@ small {
 
 .control-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 15px;
 }
 
@@ -226,6 +245,10 @@ small {
   color: #48443d;
   font-size: .82rem;
   font-weight: 680;
+}
+
+.field > span small {
+  font-weight: 400;
 }
 
 .field select,
@@ -242,6 +265,103 @@ small {
 
 .field select {
   padding-right: 28px;
+}
+
+.preset-selector {
+  min-width: 0;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.preset-card {
+  min-width: 0;
+  padding: 5px;
+  overflow: hidden;
+  border: 1px solid #e1dace;
+  border-radius: 9px;
+  background: #fff;
+  color: #48443d;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color .14s ease, box-shadow .14s ease, transform .14s ease;
+}
+
+.preset-card:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #b9a891;
+}
+
+.preset-card[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(189, 77, 53, .16);
+}
+
+.preset-card:focus-visible {
+  outline: 3px solid rgba(189, 77, 53, .35);
+  outline-offset: 2px;
+}
+
+.preset-card:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+.preset-card canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 5px;
+  background: #eee8dd;
+  object-fit: cover;
+}
+
+.preset-card-title {
+  display: block;
+  min-height: 2.4em;
+  padding: 5px 2px 1px;
+  font-size: .68rem;
+  font-weight: 720;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.preset-card-status {
+  display: block;
+  min-height: 1.2em;
+  padding: 0 2px 2px;
+  color: var(--muted);
+  font-size: .61rem;
+  font-weight: 450;
+}
+
+.range-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.range-heading output {
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+
+.lut-intensity-field input[type="range"] {
+  width: 100%;
+  min-height: 30px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.lut-intensity-field input[type="range"]:disabled {
+  opacity: .48;
+}
+
+.lut-intensity-field small {
+  font-weight: 450;
 }
 
 .option-row {
@@ -528,6 +648,31 @@ footer {
     grid-template-columns: 1fr;
   }
 
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .workspace > .panel {
+    width: 100%;
+    margin: 10px 0;
+  }
+
+  .preview-panel {
+    position: static;
+  }
+
+  .preset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .preset-card-title {
+    min-height: 0;
+    font-size: .72rem;
+  }
+
   .option-row {
     gap: 16px;
   }
@@ -553,6 +698,10 @@ footer {
     background: #fff;
   }
 
+  .workspace {
+    display: block;
+  }
+
   .masthead,
   .source-panel,
   .controls-panel,
@@ -572,5 +721,9 @@ footer {
     padding: 0;
     border: 0;
     box-shadow: none;
+  }
+
+  .preview-panel {
+    position: static;
   }
 }

@@ -48,6 +48,54 @@
     "license": "MIT"
   },
   {
+    "title": "Fujifilm Superia Reala 100 · Color negative",
+    "file": "fuji-superia-reala-100.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/negative_color/fuji_superia_reala_100.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Fujifilm Superia X-TRA 800 · Color negative",
+    "file": "fuji-superia-xtra-800.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/negative_color/fuji_superia_x-tra_800.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Kodak Portra 160 VC · Color negative",
+    "file": "kodak-portra-160-vc.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/negative_color/kodak_portra_160_vc.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Polaroid PX-680 Warm · Instant",
+    "file": "polaroid-px-680-warm.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/instant_consumer/polaroid_px-680_warm.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Polaroid PX-680 Cold · Instant",
+    "file": "polaroid-px-680-cold.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/instant_consumer/polaroid_px-680_cold.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Ilford Delta 100 · Black & white",
+    "file": "ilford-delta-100.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/bw/ilford_delta_100.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Ilford Delta 3200 · Black & white",
+    "file": "ilford-delta-3200.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/bw/ilford_delta_3200.cube",
+    "license": "MIT"
+  },
+  {
+    "title": "Fujifilm Neopan Acros 100 · Black & white",
+    "file": "fuji-neopan-acros-100.cube",
+    "source": "https://github.com/YahiaAngelo/Film-Luts/blob/af957b631a304e6be94778b96cb3395de3438e9f/luts/bw/fuji_neopan_acros_100.cube",
+    "license": "MIT"
+  },
+  {
     "title": "CineStill 800T · Color negative",
     "file": "cinestill-800t.cube",
     "source": "https://github.com/TrondW/glassmeter-film-looks/blob/6a65ee016120d6fc3e17219c8a7d7a1d187abd90/luts/cube-srgb-33/cinestill-800t.cube",

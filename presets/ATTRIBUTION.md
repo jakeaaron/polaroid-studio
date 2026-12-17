@@ -1,6 +1,6 @@
 # Film LUT attribution
 
-The bundled `.cube` files are from [YahiaAngelo/Film-Luts](https://github.com/YahiaAngelo/Film-Luts), pinned to commit [`af957b631a304e6be94778b96cb3395de3438e9f`](https://github.com/YahiaAngelo/Film-Luts/tree/af957b631a304e6be94778b96cb3395de3438e9f). The source repository describes its contents as MIT-licensed unless otherwise noted; its license notice is included as [`LICENSE-Film-Luts.txt`](LICENSE-Film-Luts.txt). The LUT files are included unchanged.
+The 16 bundled `.cube` files from [YahiaAngelo/Film-Luts](https://github.com/YahiaAngelo/Film-Luts) are pinned to commit [`af957b631a304e6be94778b96cb3395de3438e9f`](https://github.com/YahiaAngelo/Film-Luts/tree/af957b631a304e6be94778b96cb3395de3438e9f). The source repository describes its contents as MIT-licensed unless otherwise noted; its license notice is included as [`LICENSE-Film-Luts.txt`](LICENSE-Film-Luts.txt). The LUT files are included unchanged.
 
 Copyright (c) 2024 Yahia. Use and redistribution are under the terms in `LICENSE-Film-Luts.txt`.
 
