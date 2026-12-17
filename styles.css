@@ -101,7 +101,7 @@ h1 {
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(240px, .82fr) minmax(430px, 1.35fr) minmax(126px, .4fr);
+  grid-template-columns: minmax(280px, .85fr) minmax(430px, 1.4fr) minmax(130px, .38fr);
   align-items: start;
   gap: 0 14px;
 }
@@ -114,6 +114,8 @@ h1 {
 .preview-panel {
   position: sticky;
   top: 14px;
+  max-height: calc(100vh - 28px);
+  overflow: auto;
 }
 
 .photo-rail {
@@ -655,7 +657,8 @@ input[type="checkbox"] {
 .preview-wrap {
   position: relative;
   display: grid;
-  width: min(100%, 510px);
+  width: min(100%, 580px, calc((100vh - 250px) * 8.5 / 11));
+  min-width: min(100%, 260px);
   margin: 0 auto;
   border: 1px solid #e1dace;
   background: #fff;
@@ -801,6 +804,7 @@ footer {
   }
 
   .photo-rail {
+    order: -1;
     position: static;
     grid-column: 1 / -1;
     max-height: none;
@@ -813,6 +817,21 @@ footer {
 }
 
 @media (max-width: 600px) {
+  .workspace > .preview-panel {
+    order: 0;
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .workspace > .controls-panel {
+    order: 1;
+  }
+
+  .preview-wrap {
+    width: 100%;
+  }
+
   .app-shell {
     width: min(100% - 22px, 860px);
     padding-top: max(18px, env(safe-area-inset-top));

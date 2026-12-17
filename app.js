@@ -435,17 +435,17 @@ function drawCropMarks(context, card, scale) {
 
 function drawCard(context, photo, card, scale) {
   const withBorder = elements.border.checked;
-  const imageX = withBorder ? card.x + card.width * (0.2 / 3.5) : card.x;
-  const imageY = withBorder ? card.y + card.height * (0.2 / 4.25) : card.y;
-  const imageWidth = withBorder ? card.width * (3.1 / 3.5) : card.width;
-  const imageHeight = withBorder ? card.height * (3.1 / 4.25) : card.height;
+  const imageX = Math.round(withBorder ? card.x + card.width * (0.2 / 3.5) : card.x);
+  const imageY = Math.round(withBorder ? card.y + card.height * (0.2 / 4.25) : card.y);
+  const imageWidth = Math.round(withBorder ? card.width * (3.1 / 3.5) : card.width);
+  const imageHeight = Math.round(withBorder ? card.height * (3.1 / 4.25) : card.height);
   context.save();
   context.fillStyle = "#fff";
   context.fillRect(card.x, card.y, card.width, card.height);
   if (state.lut) {
     context.filter = "none";
     drawCroppedImage(context, photo.image, imageX, imageY, imageWidth, imageHeight, photo);
-    applyLut(context, Math.round(imageX), Math.round(imageY), Math.round(imageWidth), Math.round(imageHeight), state.lut, state.lutAmount / 100);
+    applyLut(context, imageX, imageY, imageWidth, imageHeight, state.lut, state.lutAmount / 100);
   } else {
     context.filter = "none";
     drawCroppedImage(context, photo.image, imageX, imageY, imageWidth, imageHeight, photo);
@@ -496,6 +496,8 @@ function renderPage(pageIndex, width = PAGE.width, height = PAGE.height) {
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d", { willReadFrequently: Boolean(state.lut) });
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
   context.fillStyle = "#fff";
   context.fillRect(0, 0, width, height);
   const count = Number(elements.count.value);
@@ -1023,3 +1025,9 @@ elements.pngButton.addEventListener("click", exportPngs);
 
 renderCropControls();
 loadPresetManifest();
+
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}

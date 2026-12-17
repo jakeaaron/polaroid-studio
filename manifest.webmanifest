@@ -1,0 +1,11 @@
+{
+  "name": "Polaroid Print Studio",
+  "short_name": "Polaroid Studio",
+  "description": "Prepare film-inspired photos for Letter-size printing.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f2e9",
+  "theme_color": "#f6f2e9",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

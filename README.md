@@ -49,6 +49,14 @@ Alternatively, load a `.cube` file directly from the device. LUTs must declare
 `LUT_3D_SIZE` from 2 to 64 and contain the corresponding number of RGB triplets
 in the standard red-fastest order.
 
+## Offline use
+
+After the first online visit, a service worker caches the app, the film LUTs, and the pinned EXIF/PDF libraries, so it works offline and can be added to a phone's home screen. When you ship changes, bump `CACHE` in `sw.js`.
+
+## License
+
+App code is MIT licensed (see [`LICENSE`](LICENSE)). Bundled LUTs keep their own licenses; see [`presets/ATTRIBUTION.md`](presets/ATTRIBUTION.md).
+
 ## Publish with GitHub Pages
 
 This is a static site and needs no build step. In the repository, open **Settings → Pages**, choose **Deploy from a branch**, then select the `main` branch and `/(root)` folder. After saving, GitHub Pages will publish the site from that branch.
