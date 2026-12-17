@@ -29,11 +29,11 @@
           </div>
           <span id="photo-count" class="quiet">No photos yet</span>
         </div>
-        <label class="upload-button" for="photo-input">
+        <label class="upload-button">
           <span class="upload-icon" aria-hidden="true">＋</span>
           <span><strong>Choose photos</strong><small>JPG, PNG, HEIC and other camera-roll images</small></span>
+          <input id="photo-input" type="file" accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.tif,.tiff,.bmp,.avif" multiple>
         </label>
-        <input id="photo-input" type="file" accept="image/*" multiple>
         <div id="photo-list" class="photo-list" aria-live="polite"></div>
       </section>
 

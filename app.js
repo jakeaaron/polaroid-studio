@@ -132,16 +132,17 @@ function imageFromFile(file) {
     image.onload = () => resolve({ image, url });
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error(`${file.name} is not a supported image.`));
+      reject(new Error(`Could not open "${file.name}". This browser may not support its image format. On Mac, try Safari or export the photo as JPEG.`));
     };
     image.src = url;
   });
 }
 
 async function selectPhotos(files) {
-  const accepted = [...files].filter((file) => file.type.startsWith("image/"));
+  const imageExtension = /\.(avif|bmp|gif|heic|heif|jpe?g|png|tiff?|webp)$/i;
+  const accepted = [...files].filter((file) => file.type.startsWith("image/") || imageExtension.test(file.name));
   if (!accepted.length) {
-    setStatus("Choose at least one image file.", "error");
+    setStatus("Choose an image file such as JPG, PNG, HEIC, TIFF, or WebP.", "error");
     return;
   }
   clearPhotos();
