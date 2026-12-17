@@ -21,6 +21,13 @@ const elements = {
   lutInput: document.querySelector("#lut-input"),
   presetGrid: document.querySelector("#preset-grid"),
   metadata: [...document.querySelectorAll(".metadata-options input")],
+  cropPhoto: document.querySelector("#crop-photo-select"),
+  cropX: document.querySelector("#crop-x"),
+  cropXLabel: document.querySelector("#crop-x-label"),
+  cropY: document.querySelector("#crop-y"),
+  cropYLabel: document.querySelector("#crop-y-label"),
+  cropReset: document.querySelector("#crop-reset"),
+  photoCaption: document.querySelector("#photo-caption"),
   preview: document.querySelector("#preview-canvas"),
   emptyPreview: document.querySelector("#empty-preview"),
   sheetCount: document.querySelector("#sheet-count"),
@@ -31,6 +38,7 @@ const elements = {
 };
 const state = {
   photos: [],
+  cropPhotoIndex: 0,
   lut: null,
   lutName: "",
   lutAmount: 100,
@@ -108,8 +116,9 @@ function formatDate(value) {
 function metadataCaption(photo) {
   const selected = new Set(elements.metadata.filter((input) => input.checked).map((input) => input.value));
   const meta = photo.metadata || {};
-  const parts = [];
-  if (selected.has("date") && meta.DateTimeOriginal) parts.push(formatDate(meta.DateTimeOriginal));
+  const parts = photo.caption.trim() ? [photo.caption.trim()] : [];
+  const takenAt = meta.DateTimeOriginal || meta.CreateDate || meta.DateTime;
+  if (selected.has("date") && takenAt) parts.push(formatDate(takenAt));
   if (selected.has("camera")) {
     const camera = [meta.Make, meta.Model].filter(Boolean).join(" ").replace(/^(\S+)\s+\1\b/, "$1");
     if (camera) parts.push(camera);
@@ -130,7 +139,7 @@ async function extractMetadata(file) {
   try {
     const exifr = await loadExifLibrary();
     return await exifr.parse(file, {
-      pick: ["DateTimeOriginal", "Make", "Model", "LensModel", "FNumber", "ExposureTime", "ISO"],
+      pick: ["DateTimeOriginal", "CreateDate", "DateTime", "Make", "Model", "LensModel", "FNumber", "ExposureTime", "ISO"],
     }) || {};
   } catch (error) {
     throw new Error(`EXIF data for ${file.name} could not be read: ${error.message}`);
@@ -178,12 +187,16 @@ async function selectPhotos(files) {
       image: result.value.image,
       url: result.value.url,
       metadata,
+      cropX: 0.5,
+      cropY: 0.5,
+      caption: "",
     });
   }
   if (state.photos.length === 0) {
     setStatus(metadataErrors.join(" "), "error");
   } else {
     renderPhotoList();
+    renderCropControls();
     renderPreview();
     renderPresetCards();
     void refreshPresetPreviews();
@@ -199,7 +212,9 @@ function clearPhotos() {
   state.previewCache.clear();
   for (const photo of state.photos) URL.revokeObjectURL(photo.url);
   state.photos = [];
+  state.cropPhotoIndex = 0;
   elements.photoList.replaceChildren();
+  renderCropControls();
   elements.preview.getContext("2d").clearRect(0, 0, elements.preview.width, elements.preview.height);
   renderPresetCards();
 }
@@ -212,11 +227,61 @@ function renderPhotoList() {
     const image = document.createElement("img");
     image.src = photo.url;
     image.alt = "";
+    image.style.objectPosition = `${photo.cropX * 100}% ${photo.cropY * 100}%`;
     const name = document.createElement("span");
     name.textContent = photo.file.name;
     thumb.append(image, name);
     elements.photoList.append(thumb);
   }
+}
+
+function renderCropControls() {
+  const hasPhotos = state.photos.length > 0;
+  elements.cropPhoto.replaceChildren();
+  if (hasPhotos) {
+    state.photos.forEach((photo, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = `${index + 1}. ${photo.file.name}`;
+      elements.cropPhoto.append(option);
+    });
+    state.cropPhotoIndex = Math.min(state.cropPhotoIndex, state.photos.length - 1);
+    elements.cropPhoto.value = String(state.cropPhotoIndex);
+  }
+  const disabled = !hasPhotos || state.busy;
+  elements.cropPhoto.disabled = disabled;
+  const photo = hasPhotos ? state.photos[state.cropPhotoIndex] : null;
+  const targetRatio = elements.border.checked ? 1 : 3.5 / 4.25;
+  const sourceRatio = photo ? photo.image.naturalWidth / photo.image.naturalHeight : targetRatio;
+  elements.cropX.disabled = disabled || sourceRatio <= targetRatio;
+  elements.cropY.disabled = disabled || sourceRatio >= targetRatio;
+  elements.cropReset.disabled = disabled;
+  elements.photoCaption.disabled = disabled;
+  if (!hasPhotos) {
+    elements.cropX.value = "50";
+    elements.cropY.value = "50";
+    elements.cropXLabel.textContent = "50%";
+    elements.cropYLabel.textContent = "50%";
+    elements.photoCaption.value = "";
+    return;
+  }
+  elements.cropX.value = String(Math.round(photo.cropX * 100));
+  elements.cropY.value = String(Math.round(photo.cropY * 100));
+  elements.cropXLabel.textContent = `${elements.cropX.value}%`;
+  elements.cropYLabel.textContent = `${elements.cropY.value}%`;
+  elements.photoCaption.value = photo.caption;
+}
+
+function updateSelectedPhotoCrop(axis, value) {
+  const photo = state.photos[state.cropPhotoIndex];
+  if (!photo) return;
+  const position = Number(value) / 100;
+  photo[axis === "x" ? "cropX" : "cropY"] = position;
+  const label = axis === "x" ? elements.cropXLabel : elements.cropYLabel;
+  label.textContent = `${value}%`;
+  const thumbnail = elements.photoList.children[state.cropPhotoIndex]?.querySelector("img");
+  if (thumbnail) thumbnail.style.objectPosition = `${photo.cropX * 100}% ${photo.cropY * 100}%`;
+  renderPreview();
 }
 
 function geometry(count, width, height, visibleCount = count) {
@@ -267,19 +332,21 @@ function geometry(count, width, height, visibleCount = count) {
   return { positions, scale };
 }
 
-function drawCroppedImage(context, image, x, y, width, height) {
+function drawCroppedImage(context, image, x, y, width, height, crop = { x: 0.5, y: 0.5 }) {
   const sourceRatio = image.naturalWidth / image.naturalHeight;
   const targetRatio = width / height;
+  const cropX = Math.max(0, Math.min(1, crop.x));
+  const cropY = Math.max(0, Math.min(1, crop.y));
   let sourceX = 0;
   let sourceY = 0;
   let sourceWidth = image.naturalWidth;
   let sourceHeight = image.naturalHeight;
   if (sourceRatio > targetRatio) {
     sourceWidth = image.naturalHeight * targetRatio;
-    sourceX = (image.naturalWidth - sourceWidth) / 2;
+    sourceX = (image.naturalWidth - sourceWidth) * cropX;
   } else {
     sourceHeight = image.naturalWidth / targetRatio;
-    sourceY = (image.naturalHeight - sourceHeight) / 2;
+    sourceY = (image.naturalHeight - sourceHeight) * cropY;
   }
   context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
 }
@@ -357,11 +424,11 @@ function drawCard(context, photo, card, scale) {
   context.fillRect(card.x, card.y, card.width, card.height);
   if (state.lut) {
     context.filter = "none";
-    drawCroppedImage(context, photo.image, imageX, imageY, imageWidth, imageHeight);
+    drawCroppedImage(context, photo.image, imageX, imageY, imageWidth, imageHeight, photo);
     applyLut(context, Math.round(imageX), Math.round(imageY), Math.round(imageWidth), Math.round(imageHeight), state.lut, state.lutAmount / 100);
   } else {
     context.filter = "none";
-    drawCroppedImage(context, photo.image, imageX, imageY, imageWidth, imageHeight);
+    drawCroppedImage(context, photo.image, imageX, imageY, imageWidth, imageHeight, photo);
   }
   if (withBorder) {
     const caption = metadataCaption(photo);
@@ -545,7 +612,7 @@ function renderPresetCards() {
       context.fillRect(0, 0, canvas.width, canvas.height);
     } else if (preset.isOriginal) {
       status.textContent = "No LUT";
-      drawCroppedImage(canvas.getContext("2d"), state.photos[0].image, 0, 0, canvas.width, canvas.height);
+      drawCroppedImage(canvas.getContext("2d"), state.photos[0].image, 0, 0, canvas.width, canvas.height, state.photos[0]);
     } else {
       status.textContent = "Preparing preview…";
     }
@@ -590,7 +657,7 @@ async function refreshPresetPreviews() {
       if (generation !== state.previewGeneration) return;
       const canvas = button.querySelector("canvas");
       const context = canvas.getContext("2d", { willReadFrequently: true });
-      drawCroppedImage(context, photo.image, 0, 0, canvas.width, canvas.height);
+      drawCroppedImage(context, photo.image, 0, 0, canvas.width, canvas.height, photo);
       applyLut(context, 0, 0, canvas.width, canvas.height, lut);
       state.previewCache.set(cacheKey, canvas.toDataURL("image/jpeg", .82));
       button.querySelector(".preset-card-status").textContent = "Preview ready";
@@ -606,7 +673,7 @@ async function refreshPresetPreviews() {
     if (button) {
       const canvas = button.querySelector("canvas");
       const context = canvas.getContext("2d", { willReadFrequently: true });
-      drawCroppedImage(context, photo.image, 0, 0, canvas.width, canvas.height);
+      drawCroppedImage(context, photo.image, 0, 0, canvas.width, canvas.height, photo);
       applyLut(context, 0, 0, canvas.width, canvas.height, state.customLut);
       button.querySelector(".preset-card-status").textContent = "Preview ready";
     }
@@ -687,6 +754,7 @@ async function selectPreset(filename) {
 
 function setBusy(busy) {
   state.busy = busy;
+  renderCropControls();
   renderPreview();
   elements.count.disabled = busy;
   elements.lutAmount.disabled = !state.lut || busy;
@@ -880,11 +948,35 @@ elements.lutAmount.addEventListener("input", () => {
   elements.lutAmountLabel.textContent = `${state.lutAmount}%`;
   renderPreview();
 });
-elements.border.addEventListener("change", renderPreview);
+elements.border.addEventListener("change", () => {
+  renderCropControls();
+  renderPreview();
+});
 elements.metadata.forEach((input) => input.addEventListener("change", renderPreview));
+elements.cropPhoto.addEventListener("change", () => {
+  state.cropPhotoIndex = Number(elements.cropPhoto.value);
+  renderCropControls();
+});
+elements.cropX.addEventListener("input", () => updateSelectedPhotoCrop("x", elements.cropX.value));
+elements.cropY.addEventListener("input", () => updateSelectedPhotoCrop("y", elements.cropY.value));
+elements.cropReset.addEventListener("click", () => {
+  const photo = state.photos[state.cropPhotoIndex];
+  if (!photo) return;
+  photo.cropX = 0.5;
+  photo.cropY = 0.5;
+  renderCropControls();
+  renderPreview();
+});
+elements.photoCaption.addEventListener("input", () => {
+  const photo = state.photos[state.cropPhotoIndex];
+  if (!photo) return;
+  photo.caption = elements.photoCaption.value;
+  renderPreview();
+});
 elements.lutInput.addEventListener("change", (event) => selectLutFile(event.target.files[0]));
 elements.pdfButton.addEventListener("click", () => exportPdf(false));
 elements.shareButton.addEventListener("click", () => exportPdf(true));
 elements.pngButton.addEventListener("click", exportPngs);
 
+renderCropControls();
 loadPresetManifest();

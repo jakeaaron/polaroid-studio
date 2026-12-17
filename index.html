@@ -21,22 +21,6 @@
         <span class="paper-note">Letter · 300 DPI</span>
       </header>
 
-      <section class="panel source-panel" aria-labelledby="photos-heading">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">01 / Choose</p>
-            <h2 id="photos-heading">Your photographs</h2>
-          </div>
-          <span id="photo-count" class="quiet">No photos yet</span>
-        </div>
-        <button id="choose-photos-button" class="upload-button" type="button" aria-describedby="upload-help">
-          <span class="upload-icon" aria-hidden="true">＋</span>
-          <span><strong>Choose photos</strong><small id="upload-help">JPG, PNG, HEIC and other camera-roll images</small></span>
-        </button>
-        <input id="photo-input" class="visually-hidden" type="file" accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.tif,.tiff,.bmp,.avif" multiple aria-label="Select photos from your device">
-        <div id="photo-list" class="photo-list" aria-live="polite"></div>
-      </section>
-
       <div class="workspace">
       <section class="panel controls-panel" aria-labelledby="edit-heading">
         <div class="section-heading">
@@ -89,6 +73,27 @@
             <label><input type="checkbox" value="exposure"> Exposure</label>
           </div>
         </fieldset>
+
+        <fieldset class="crop-fieldset">
+          <legend>Photo crop <small>Reposition the selected photo within its print frame</small></legend>
+          <label class="field" for="crop-photo-select">
+            <span>Photo to adjust</span>
+            <select id="crop-photo-select" disabled aria-label="Photo to adjust"></select>
+          </label>
+          <label class="field">
+            <span class="range-heading">Horizontal position <output id="crop-x-label" for="crop-x">50%</output></span>
+            <input id="crop-x" type="range" min="0" max="100" step="1" value="50" disabled aria-label="Horizontal crop position">
+          </label>
+          <label class="field">
+            <span class="range-heading">Vertical position <output id="crop-y-label" for="crop-y">50%</output></span>
+            <input id="crop-y" type="range" min="0" max="100" step="1" value="50" disabled aria-label="Vertical crop position">
+          </label>
+          <button id="crop-reset" class="button button-secondary crop-reset" type="button" disabled>Center crop</button>
+          <label class="field caption-input-field" for="photo-caption">
+            <span>Printed caption <small>Optional text, shown with selected EXIF details and requires a Polaroid border</small></span>
+            <input id="photo-caption" type="text" maxlength="120" placeholder="Add a note for this photo" disabled>
+          </label>
+        </fieldset>
       </section>
 
       <section class="panel preview-panel" aria-labelledby="preview-heading">
@@ -112,6 +117,22 @@
           <button id="share-button" class="button button-secondary" type="button" disabled>Share PDF</button>
           <button id="png-button" class="button button-secondary" type="button" disabled>Download PNG sheets</button>
         </div>
+      </section>
+
+      <section class="panel source-panel photo-rail" aria-labelledby="photos-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">01 / Choose</p>
+            <h2 id="photos-heading">Your photographs</h2>
+          </div>
+          <span id="photo-count" class="quiet">No photos yet</span>
+        </div>
+        <button id="choose-photos-button" class="upload-button" type="button" aria-describedby="upload-help">
+          <span class="upload-icon" aria-hidden="true">＋</span>
+          <span><strong>Choose photos</strong><small id="upload-help" class="visually-hidden">JPG, PNG, HEIC and other camera-roll images</small></span>
+        </button>
+        <input id="photo-input" class="visually-hidden" type="file" accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.tif,.tiff,.bmp,.avif" multiple aria-label="Select photos from your device">
+        <div id="photo-list" class="photo-list" aria-live="polite"></div>
       </section>
       </div>
 

@@ -9,11 +9,12 @@ A mobile-first, browser-only photo editor for Letter-size (8.5 × 11 in) print s
 - Compare each film LUT on the first selected photo, then choose a look to apply.
 - Adjust the selected film LUT intensity from 0% (original) to 100% (full LUT).
 - Choose 1, 2, 4, 6, or 9 prints per sheet, with or without a Polaroid border.
-- Choose which available EXIF details appear in captions.
+- Reposition each photo's crop independently and preview the result on the print sheet.
+- Choose which available EXIF details appear in captions, and add an optional custom caption to each photo.
 - Export multi-sheet PDFs or 300-DPI PNG sheets (bundled in a ZIP).
 - Share the PDF from supported mobile browsers, including to HP Smart.
 - Crop ticks are drawn in the waste area outside each card, with a `TOP ↑` alignment label.
-- On desktop, keep the print sheet beside the settings; mobile stacks settings above the sheet.
+- On desktop, keep settings, print sheet, and a photo filmstrip side by side; on mobile, the filmstrip scrolls along the bottom.
 
 ## Run locally
 
