@@ -654,6 +654,26 @@ input[type="checkbox"] {
   accent-color: var(--green);
 }
 
+.preview-viewport {
+  overflow: auto;
+}
+
+.preview-viewport.zoomed .preview-wrap {
+  width: 220%;
+  max-width: none;
+  margin: 0;
+}
+
+.zoom-button {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.mobile-bar {
+  display: none;
+}
+
 .preview-wrap {
   position: relative;
   display: grid;
@@ -830,6 +850,29 @@ footer {
 
   .preview-wrap {
     width: 100%;
+  }
+
+  .mobile-bar:not([hidden]) {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10;
+    display: flex;
+    gap: 10px;
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: rgba(255, 253, 248, .96);
+    backdrop-filter: blur(8px);
+  }
+
+  .mobile-bar .button {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  .app-shell {
+    padding-bottom: 96px;
   }
 
   .app-shell {

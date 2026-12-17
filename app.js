@@ -45,6 +45,11 @@ const elements = {
   shareButton: document.querySelector("#share-button"),
   pngButton: document.querySelector("#png-button"),
   status: document.querySelector("#status"),
+  previewViewport: document.querySelector("#preview-viewport"),
+  zoomButton: document.querySelector("#zoom-button"),
+  mobileBar: document.querySelector("#mobile-bar"),
+  mobilePreview: document.querySelector("#mobile-preview"),
+  mobilePdf: document.querySelector("#mobile-pdf"),
 };
 const state = {
   photos: [],
@@ -441,6 +446,34 @@ function drawCropMarks(context, card, scale) {
   context.restore();
 }
 
+function wrapCaption(context, caption, maxWidth) {
+  // Prefer breaking between caption parts (" · "), then between words.
+  const fits = (text) => context.measureText(text).width <= maxWidth;
+  const lines = [];
+  let current = "";
+  const push = (text, separator) => {
+    const candidate = current ? `${current}${separator}${text}` : text;
+    if (fits(candidate)) current = candidate;
+    else {
+      if (current) lines.push(current);
+      current = text;
+    }
+  };
+  for (const part of caption.split(" · ")) {
+    if (fits(part)) {
+      push(part, " · ");
+      continue;
+    }
+    if (current) lines.push(current);
+    current = "";
+    for (const word of part.split(/\s+/)) push(word, " ");
+    lines.push(current);
+    current = "";
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
 function drawCard(context, photo, card, scale) {
   const withBorder = elements.border.checked;
   const imageX = Math.round(withBorder ? card.x + card.width * (0.2 / 3.5) : card.x);
@@ -466,22 +499,30 @@ function drawCard(context, photo, card, scale) {
     context.textAlign = "center";
     context.textBaseline = "middle";
     const maxWidth = (overImage ? imageWidth : card.width) * (overImage ? 0.86 : 0.88);
-    let fontSize = Math.max(11 * scale, card.width * 0.033);
+    const maxLines = overImage ? 2 : 3;
     const fontFamily = CAPTION_FONTS[elements.captionFont.value] || CAPTION_FONTS.serif;
-    context.font = `500 ${fontSize}px ${fontFamily}`;
-    while (context.measureText(caption).width > maxWidth && fontSize > 8 * scale) {
-      fontSize -= scale;
+    let fontSize = Math.max(11 * scale, card.width * 0.042);
+    const minSize = Math.max(8 * scale, card.width * 0.03);
+    let lines;
+    for (;;) {
       context.font = `500 ${fontSize}px ${fontFamily}`;
+      lines = wrapCaption(context, caption, maxWidth);
+      if (lines.length <= maxLines || fontSize <= minSize) break;
+      fontSize = Math.max(minSize, fontSize - scale);
     }
-    let text = caption;
-    while (context.measureText(text).width > maxWidth && text.length > 3) {
-      text = `${text.slice(0, -2)}…`;
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      let last = lines[maxLines - 1];
+      while (context.measureText(`${last}…`).width > maxWidth && last.length > 1) last = last.slice(0, -1);
+      lines[maxLines - 1] = `${last}…`;
     }
-    const captionY = placement === "border"
+    const lineHeight = fontSize * 1.28;
+    const blockHeight = lineHeight * lines.length;
+    const blockCenter = placement === "border"
       ? card.y + card.height * (3.77 / 4.25)
       : placement === "image-top"
-        ? imageY + imageHeight * 0.1
-        : imageY + imageHeight * 0.9;
+        ? imageY + imageHeight * 0.05 + blockHeight / 2
+        : imageY + imageHeight * 0.95 - blockHeight / 2;
     if (overImage) {
       const color = elements.captionColor.value.match(/^#([0-9a-f]{6})$/i);
       if (color) {
@@ -493,7 +534,10 @@ function drawCard(context, photo, card, scale) {
         context.shadowBlur = Math.max(1, scale * 5);
       }
     }
-    context.fillText(text, card.x + card.width / 2, captionY, maxWidth);
+    lines.forEach((line, index) => {
+      const y = blockCenter - blockHeight / 2 + lineHeight * (index + 0.5);
+      context.fillText(line, card.x + card.width / 2, y, maxWidth);
+    });
   }
   context.restore();
   drawCropMarks(context, card, scale);
@@ -536,6 +580,9 @@ function renderPreview() {
   elements.pdfButton.disabled = !hasPhotos || state.busy;
   elements.shareButton.disabled = !hasPhotos || state.busy;
   elements.pngButton.disabled = !hasPhotos || state.busy;
+  elements.zoomButton.hidden = !hasPhotos;
+  elements.mobileBar.hidden = !hasPhotos;
+  elements.mobilePdf.disabled = !hasPhotos || state.busy;
   if (!hasPhotos) {
     elements.sheetCount.textContent = "Add photos to begin";
     return;
@@ -1030,6 +1077,15 @@ elements.lutInput.addEventListener("change", (event) => selectLutFile(event.targ
 elements.pdfButton.addEventListener("click", () => exportPdf(false));
 elements.shareButton.addEventListener("click", () => exportPdf(true));
 elements.pngButton.addEventListener("click", exportPngs);
+elements.zoomButton.addEventListener("click", () => {
+  const zoomed = elements.previewViewport.classList.toggle("zoomed");
+  elements.zoomButton.setAttribute("aria-pressed", String(zoomed));
+  elements.zoomButton.textContent = zoomed ? "Zoom out" : "Zoom in to read captions";
+});
+elements.mobilePreview.addEventListener("click", () => {
+  elements.previewViewport.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+elements.mobilePdf.addEventListener("click", () => exportPdf(false));
 
 renderCropControls();
 loadPresetManifest();

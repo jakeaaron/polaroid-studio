@@ -1,6 +1,6 @@
 "use strict";
 // Bump CACHE when shipping changes so installed copies refresh.
-const CACHE = "polaroid-studio-v1";
+const CACHE = "polaroid-studio-v2";
 const CORE = [
   "./",
   "index.html",
